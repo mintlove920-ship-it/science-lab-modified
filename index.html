@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>다중 사용자 재고 관리</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      color: #1f2937;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    .card {
+      background: #ffffff; border-radius: 12px; padding: 16px;
+      margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    .sub { font-size: 13px; color: #6b7280; word-break: break-all; }
+    .error-box {
+      background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+      border-radius: 10px; padding: 12px; margin-bottom: 14px;
+      font-size: 14px; white-space: pre-wrap;
+    }
+    .ok-box {
+      background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;
+      border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 14px;
+    }
+    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #d1d5db;
+      border-radius: 8px; font-size: 15px; background: #fff;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button { border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { background: #e5e7eb; color: #111827; }
+    .btn-success { background: #059669; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; padding: 6px 10px; font-size: 13px; }
+    .btn-small { background: #f3f4f6; color: #111827; padding: 6px 10px; font-size: 13px; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+    .toolbar { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
+    .item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-top: 10px; background: #fafafa; }
+    .item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .item-title { font-weight: 700; font-size: 15px; }
+    .item-meta { font-size: 13px; color: #4b5563; margin-top: 4px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>다중 사용자 재고 관리</h1>
+      <div class="sub" id="server-status">서버 연결 확인 중...</div>
+    </div>
+    <div id="msg-error" class="error-box hidden"></div>
+    <div id="msg-ok" class="ok-box hidden"></div>
+    <div class="card">
+      <h2>공간 접속</h2>
+      <label for="room-id">방 ID (room_id)</label>
+      <input id="room-id" type="text" placeholder="예: science-lab" />
+      <label for="join-code">참여 코드 (join_code)</label>
+      <input id="join-code" type="password" placeholder="참여 코드 입력" />
+      <div class="row">
+        <button class="btn-primary" id="btn-connect" type="button">접속하기</button>
+        <button class="btn-secondary" id="btn-logout" type="button">로그아웃</button>
+      </div>
+    </div>
+    <div id="workspace" class="card hidden">
+      <h2 id="room-heading">재고 목록</h2>
+      <form id="item-form">
+        <input type="hidden" id="edit-id" />
+        <label for="item-name">물품 이름</label>
+        <input id="item-name" type="text" placeholder="예: 비커 250mL" required />
+        <label for="item-category">분류</label>
+        <input id="item-category" type="text" placeholder="예: 초자류" value="기타" />
+        <label for="item-qty">수량</label>
+        <input id="item-qty" type="number" step="any" value="1" required />
+        <label for="item-unit">단위</label>
+        <input id="item-unit" type="text" value="개" />
+        <label for="item-location">보관 위치</label>
+        <input id="item-location" type="text" placeholder="예: 1번 선반" />
+        <label for="item-by">작성자</label>
+        <input id="item-by" type="text" placeholder="이름 입력" />
+        <label for="item-note">메모</label>
+        <input id="item-note" type="text" placeholder="비고" />
+        <div class="row">
+          <button class="btn-primary" id="btn-save-item" type="submit">물품 추가</button>
+          <button class="btn-secondary hidden" id="btn-cancel-edit" type="button">수정 취소</button>
+        </div>
+      </form>
+      <div class="toolbar">
+        <label for="search-input">물품 검색</label>
+        <input id="search-input" type="search" placeholder="물품명, 분류, 위치, 작성자, 메모로 검색..." />
+        <div class="row">
+          <button class="btn-success" id="btn-export-excel" type="button">엑셀(CSV) 내보내기</button>
+          <button class="btn-secondary" id="btn-import-excel" type="button">엑셀(CSV) 가져오기</button>
+          <input id="excel-file-input" type="file" accept=".csv,text/csv" class="hidden" />
+        </div>
+        <div class="sub" style="margin-top: 6px;">가져오기 컬럼 형식: <code>물품명,분류,수량,단위,보관위치,작성자,메모</code> (첫 줄 헤더는 자동 인식)</div>
+      </div>
+      <div id="items-list" style="margin-top: 12px;"></div>
+    </div>
+    <div class="card">
+      <details>
+        <summary>관리자: 새 방 및 참여 코드 생성/변경 (/api/setup)</summary>
+        <form id="setup-form">
+          <label for="setup-secret">SETUP_SECRET</label>
+          <input id="setup-secret" type="password" placeholder="시크릿 키 입력" required />
+          <label for="setup-room-id">방 ID (room_id)</label>
+          <input id="setup-room-id" type="text" placeholder="예: science-lab" required />
+          <label for="setup-room-name">방 이름 (room_name)</label>
+          <input id="setup-room-name" type="text" placeholder="예: 과학실" required />
+          <label for="setup-join-code">참여 코드 (join_code)</label>
+          <input id="setup-join-code" type="text" placeholder="새 참여 코드" required />
+          <div class="row"><button class="btn-primary" type="submit">방 생성/저장</button></div>
+        </form>
+      </details>
+    </div>
+  </div>
+  <script>
+    const API_BASE = "https://science-lab-db1.mintlove920.workers.dev";
+    const elError = document.getElementById("msg-error");
+    const elOk = document.getElementById("msg-ok");
+    const elStatus = document.getElementById("server-status");
+    const elRoomId = document.getElementById("room-id");
+    const elJoinCode = document.getElementById("join-code");
+    const elWorkspace = document.getElementById("workspace");
+    const elRoomHeading = document.getElementById("room-heading");
+    const elItemsList = document.getElementById("items-list");
+    const elSearchInput = document.getElementById("search-input");
+    const elExcelFileInput = document.getElementById("excel-file-input");
+    let currentSession = null;
+    let allItems = [];
+
+    function showError(msg) {
+      elOk.classList.add("hidden");
+      elError.textContent = msg || "오류가 발생했습니다.";
+      elError.classList.remove("hidden");
+    }
+    function showOk(msg) {
+      elError.classList.add("hidden");
+      elOk.textContent = msg;
+      elOk.classList.remove("hidden");
+    }
+    function clearMessages() {
+      elError.classList.add("hidden");
+      elOk.classList.add("hidden");
+    }
+    async function apiRequest(path, options = {}) {
+      const url = new URL(API_BASE + path);
+      if (options.query) Object.entries(options.query).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
+      });
+      const headers = { ...(options.headers || {}) };
+      if (options.body !== undefined) headers["Content-Type"] = "application/json";
+      const res = await fetch(url.toString(), {
+        method: options.method || "GET", headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      });
+      const responseText = await res.text();
+      let data = {};
+      try { data = responseText ? JSON.parse(responseText) : {}; }
+      catch { throw new Error(`서버 응답 해석 실패 (HTTP ${res.status}): ${responseText.slice(0, 120)}`); }
+      if (!res.ok) throw new Error(data.error || `요청 실패 (HTTP ${res.status})`);
+      return data;
+    }
+    async function checkHealth() {
+      try {
+        await apiRequest("/api/health");
+        elStatus.textContent = `서버 연결됨 (${API_BASE})`;
+      } catch (err) {
+        elStatus.textContent = `서버 연결 실패 (${API_BASE}) - ${err.message}`;
+      }
+    }
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function renderItems(items) {
+      const keyword = (elSearchInput.value || "").trim().toLowerCase();
+      const filtered = !keyword ? items : items.filter((item) => {
+        const hay = [item.name, item.category, item.location, item.updated_by, item.note]
+          .filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(keyword);
+      });
+      if (!filtered || filtered.length === 0) {
+        elItemsList.innerHTML = keyword
+          ? '<div class="sub">검색어에 맞는 물품이 없습니다.</div>'
+          : '<div class="sub">등록된 물품이 없습니다.</div>';
+        return;
+      }
+      elItemsList.innerHTML = filtered.map((item) => `
+        <div class="item">
+          <div class="item-top">
+            <div class="item-title">${escapeHtml(item.name)} (${item.quantity} ${escapeHtml(item.unit || "개")})</div>
+            <div class="row" style="margin-top:0;">
+              <button class="btn-small" type="button" onclick='startEdit(${JSON.stringify(item).replace(/'/g, "&#39;")})'>수정</button>
+              <button class="btn-danger" type="button" onclick="deleteItem(${item.id})">삭제</button>
+            </div>
+          </div>
+          <div class="item-meta">
+            분류: ${escapeHtml(item.category || "기타")}
+            ${item.location ? ` · 위치: ${escapeHtml(item.location)}` : ""}
+            ${item.updated_by ? ` · 작성자: ${escapeHtml(item.updated_by)}` : ""}
+            ${item.note ? ` · 메모: ${escapeHtml(item.note)}` : ""}
+          </div>
+        </div>`).join("");
+    }
+    elSearchInput.addEventListener("input", () => renderItems(allItems));
+    function csvEscape(val) {
+      const s = String(val ?? "");
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+    document.getElementById("btn-export-excel").addEventListener("click", () => {
+      clearMessages();
+      if (!currentSession) return showError("먼저 공간에 접속하세요.");
+      const headers = ["물품명", "분류", "수량", "단위", "보관위치", "작성자", "메모"];
+      const rows = allItems.map((item) => [
+        item.name, item.category || "기타", item.quantity ?? 0, item.unit || "개",
+        item.location || "", item.updated_by || "", item.note || "",
+      ]);
+      const csvContent = "\uFEFF" + [headers, ...rows].map((r) => r.map(csvEscape).join(",")).join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url; a.download = `${currentSession.room_id}-inventory-${today}.csv`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      showOk(`엑셀(CSV) 파일로 ${allItems.length}건을 내보냈습니다.`);
+    });
+    function parseCsvRows(text) {
+      const clean = text.replace(/^\uFEFF/, "");
+      const rows = []; let row = []; let cell = ""; let inQuotes = false;
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i]; const next = clean[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else cell += ch;
+        } else if (ch === '"') inQuotes = true;
+        else if (ch === ",") { row.push(cell.trim()); cell = ""; }
+        else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(cell.trim());
+          if (row.some((v) => v !== "")) rows.push(row);
+          row = []; cell = "";
+        } else cell += ch;
+      }
+      if (cell.length || row.length) {
+        row.push(cell.trim());
+        if (row.some((v) => v !== "")) rows.push(row);
+      }
+      return rows;
+    }
+    document.getElementById("btn-import-excel").addEventListener("click", () => {
+      clearMessages();
+      if (!currentSession) return showError("먼저 공간에 접속하세요.");
+      elExcelFileInput.value = ""; elExcelFileInput.click();
+    });
+    elExcelFileInput.addEventListener("change", async () => {
+      const file = elExcelFileInput.files && elExcelFileInput.files[0];
+      if (!file || !currentSession) return;
+      try {
+        const text = await file.text();
+        const rows = parseCsvRows(text);
+        if (rows.length === 0) return showError("가져올 데이터가 없습니다.");
+        const firstCell = (rows[0][0] || "").toLowerCase();
+        const dataRows = firstCell.includes("물품") || firstCell === "name" ? rows.slice(1) : rows;
+        let added = 0;
+        for (const r of dataRows) {
+          const name = (r[0] || "").trim();
+          if (!name) continue;
+          const payload = {
+            room_id: currentSession.room_id, join_code: currentSession.join_code, name,
+            category: (r[1] || "기타").trim() || "기타",
+            quantity: Number.isFinite(Number(r[2])) && r[2] !== "" ? Number(r[2]) : 1,
+            unit: (r[3] || "개").trim() || "개", location: (r[4] || "").trim(),
+            updated_by: (r[5] || "").trim(), note: (r[6] || "").trim(),
+          };
+          await apiRequest("/api/items", { method: "POST", body: payload }); added++;
+        }
+        await loadItems(currentSession.room_id, currentSession.join_code);
+        showOk(`엑셀(CSV)에서 ${added}개 물품을 가져와 추가했습니다.`);
+      } catch (err) { showError(`가져오기 실패: ${err.message}`); }
+    });
+    async function loadItems(roomId, joinCode) {
+      const data = await apiRequest("/api/items", { query: { room_id: roomId, join_code: joinCode } });
+      currentSession = { room_id: roomId, join_code: joinCode };
+      localStorage.setItem("inv_room_id", roomId);
+      localStorage.setItem("inv_join_code", joinCode);
+      const title = data.room?.room_name ? `${data.room.room_name} (${data.room.room_id})` : roomId;
+      elRoomHeading.textContent = `${title} 재고 목록`;
+      elWorkspace.classList.remove("hidden");
+      allItems = data.items || []; renderItems(allItems);
+    }
+    document.getElementById("btn-connect").addEventListener("click", async () => {
+      clearMessages();
+      const roomId = elRoomId.value.trim(); const joinCode = elJoinCode.value.trim();
+      if (!roomId || !joinCode) return showError("방 ID와 참여 코드를 모두 입력하세요.");
+      try { await loadItems(roomId, joinCode); showOk("공간에 접속했습니다."); }
+      catch (err) { showError(`접속 실패: ${err.message}`); }
+    });
+    document.getElementById("btn-logout").addEventListener("click", () => {
+      clearMessages(); currentSession = null; allItems = []; elSearchInput.value = "";
+      localStorage.removeItem("inv_room_id"); localStorage.removeItem("inv_join_code");
+      elJoinCode.value = ""; elWorkspace.classList.add("hidden"); showOk("로그아웃되었습니다.");
+    });
+    function resetItemForm() {
+      document.getElementById("edit-id").value = "";
+      document.getElementById("item-name").value = "";
+      document.getElementById("item-category").value = "기타";
+      document.getElementById("item-qty").value = "1";
+      document.getElementById("item-unit").value = "개";
+      document.getElementById("item-location").value = "";
+      document.getElementById("item-note").value = "";
+      document.getElementById("btn-save-item").textContent = "물품 추가";
+      document.getElementById("btn-cancel-edit").classList.add("hidden");
+    }
+    window.startEdit = function (item) {
+      clearMessages();
+      document.getElementById("edit-id").value = item.id;
+      document.getElementById("item-name").value = item.name || "";
+      document.getElementById("item-category").value = item.category || "기타";
+      document.getElementById("item-qty").value = item.quantity ?? 1;
+      document.getElementById("item-unit").value = item.unit || "개";
+      document.getElementById("item-location").value = item.location || "";
+      document.getElementById("item-by").value = item.updated_by || "";
+      document.getElementById("item-note").value = item.note || "";
+      document.getElementById("btn-save-item").textContent = "수정 저장";
+      document.getElementById("btn-cancel-edit").classList.remove("hidden");
+      window.scrollTo({ top: elWorkspace.offsetTop - 12, behavior: "smooth" });
+    };
+    document.getElementById("btn-cancel-edit").addEventListener("click", resetItemForm);
+    document.getElementById("item-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); clearMessages();
+      if (!currentSession) return showError("먼저 공간에 접속하세요.");
+      const editId = document.getElementById("edit-id").value;
+      const payload = {
+        room_id: currentSession.room_id, join_code: currentSession.join_code,
+        name: document.getElementById("item-name").value.trim(),
+        category: document.getElementById("item-category").value.trim() || "기타",
+        quantity: Number(document.getElementById("item-qty").value),
+        unit: document.getElementById("item-unit").value.trim() || "개",
+        location: document.getElementById("item-location").value.trim(),
+        updated_by: document.getElementById("item-by").value.trim(),
+        note: document.getElementById("item-note").value.trim(),
+      };
+      try {
+        if (editId) {
+          await apiRequest(`/api/items/${editId}`, { method: "PUT", body: payload });
+          showOk("물품이 수정되었습니다.");
+        } else {
+          await apiRequest("/api/items", { method: "POST", body: payload });
+          showOk("물품이 추가되었습니다.");
+        }
+        resetItemForm(); await loadItems(currentSession.room_id, currentSession.join_code);
+      } catch (err) { showError(`저장 실패: ${err.message}`); }
+    });
+    window.deleteItem = async function (id) {
+      clearMessages(); if (!currentSession) return;
+      if (!confirm("이 물품을 삭제할까요?")) return;
+      try {
+        await apiRequest(`/api/items/${id}`, {
+          method: "DELETE",
+          body: { room_id: currentSession.room_id, join_code: currentSession.join_code },
+        });
+        showOk("물품이 삭제되었습니다.");
+        await loadItems(currentSession.room_id, currentSession.join_code);
+      } catch (err) { showError(`삭제 실패: ${err.message}`); }
+    };
+    document.getElementById("setup-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); clearMessages();
+      const setupSecret = document.getElementById("setup-secret").value.trim();
+      const roomId = document.getElementById("setup-room-id").value.trim();
+      const roomName = document.getElementById("setup-room-name").value.trim();
+      const joinCode = document.getElementById("setup-join-code").value.trim();
+      try {
+        const res = await apiRequest("/api/setup", {
+          method: "POST",
+          body: { setup_secret: setupSecret, room_id: roomId, room_name: roomName, join_code: joinCode },
+        });
+        elRoomId.value = res.room_id || roomId; elJoinCode.value = joinCode;
+        showOk(`방 '${res.room_name || roomName}'(${res.room_id || roomId}) 설정이 완료되었습니다. 접속하기를 눌러보세요.`);
+      } catch (err) { showError(`방 생성 실패: ${err.message}`); }
+    });
+    (async function init() {
+      await checkHealth();
+      const savedRoom = localStorage.getItem("inv_room_id");
+      const savedCode = localStorage.getItem("inv_join_code");
+      if (savedRoom) elRoomId.value = savedRoom;
+      if (savedCode) elJoinCode.value = savedCode;
+      if (savedRoom && savedCode) {
+        try { await loadItems(savedRoom, savedCode); }
+        catch { /* 저장된 세션이 안 맞으면 조용히 대기 */ }
+      }
+    })();
+  </script>
+</body>
+</html>
